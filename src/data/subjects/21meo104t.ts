@@ -14,9 +14,9 @@ export const TQM_21MEO104T: SubjectSpec = {
   credits: 3,
   oneLiner:
     'Quality from Deming to Six Sigma, and reliability maths — Weibull, redundancy, hazard rates, MTTR and OEE.',
-  pyqStatus: 'none-first-offered',
+  pyqStatus: 'papers-available',
   pyqNote:
-    'First-time-offered open elective. There is no previous paper to copy, so this is built from the official SRMIST unit-wise syllabus (Volume-20 Common Courses, pages 257-258) and the published 75-mark pattern (Part A 20 x 1, Part B 5 x 8, Part C 2 x 15). Every topic is ranked must / should / skip, with the time each one deserves and how it is examined.',
+    'Three marked papers exist for this open elective: November 2024, May 2025 and July 2025. All 60 Part A questions and all 21 long questions from those papers are reproduced in the one-day book, with the answer each paper highlights and a correction where that highlighted answer is wrong. The topic ranking is built from the official SRMIST unit-wise syllabus (Volume-20 Common Courses, pages 257-258) and the published 75-mark pattern (Part A 20 x 1, Part B 5 x 8, Part C 2 x 15), then checked against what the real papers actually asked for.',
   blueprint: {
     partA: { count: 20, marksEach: 1 },
     partB: { count: 5, marksEach: 8, answerAny: 5 },
@@ -121,7 +121,7 @@ export const TQM_21MEO104T: SubjectSpec = {
           'Deming\'s fourteen points read like a coach\'s notes to a football team: stop blaming the striker for the scoreline and go and fix the passes.',
           'Deming estimated that about 94% of the problems in an organisation are attributable to the system and only 6% to individuals. Out of 8,000 logged problems that is roughly 7,500 system problems, so fixing the three processes behind 80% of them removes about 6,400 problems, while retraining 300 individuals removes none of them.',
           {
-            title: 'Deming\'s fourteen points condense into eight themes',
+            title: 'Deming\'s fourteen points condense into nine themes',
             kind: 'matrix',
             nodes: [
               { label: 'Constancy of purpose', kind: 'core' },
@@ -134,7 +134,7 @@ export const TQM_21MEO104T: SubjectSpec = {
               { label: 'Break down barriers' },
               { label: 'Manage the system', kind: 'core' },
             ],
-            caption: 'The two shaded themes, constant purpose and driving out fear, are the ones Indian plants most often miss.',
+            caption: 'The three shaded themes — constancy of purpose, constant improvement and driving out fear — are the ones Indian plants most often miss.',
           },
         ),
         n(
@@ -2994,7 +2994,7 @@ pdf: {
   oneDayPdf: {
     siteUrl:
       'https://sem6-prep-for-me.vercel.app/master-pdfs/21MEO104T-TQM-Reliability-One-Day-Book.pdf',
-    pages: 117,
+    pages: 165,
     note: 'Must topics only, sized to one day. Same material as the master PDF, cut to what carries the marks.',
   },
 };

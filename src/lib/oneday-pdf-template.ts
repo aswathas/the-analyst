@@ -1,5 +1,6 @@
 import { renderDiagram } from './diagram';
 import { TQM_DRILLS } from '../data/subjects/21meo104t-drills';
+import { PYQ_GAP_TOPICS, PYQ_LONG, PYQ_MCQS, PYQ_PAPERS } from '../data/subjects/21meo104t-pyq';
 import type { SubjectSpec } from '../data/subjects/types';
 
 type Topic = SubjectSpec['units'][number]['topics'][number];
@@ -342,6 +343,158 @@ const renderLongAnswer = (
   </div>`;
 };
 
+const LETTER = (index: number): string => String.fromCharCode(65 + index);
+
+/** Word set of a topic name, plural endings dropped, so "Dimensions of Quality" and "Dimension of quality" match. */
+const topicWords = (value: string): string[] =>
+  value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .split(' ')
+    .filter(Boolean)
+    .map((word) => word.replace(/s$/, ''));
+
+/** True when two topic names are the same topic written two ways. */
+const topicMatches = (a: string, b: string): boolean => {
+  const left = topicWords(a);
+  const right = topicWords(b);
+  if (left.length === 0 || right.length === 0) return false;
+  const small = left.length <= right.length ? left : right;
+  const big = small === left ? right : left;
+  if (small.length === big.length) return small.every((word) => big.includes(word));
+  // A longer name may contain a shorter one only when the shorter one is specific
+  // enough to be unambiguous: "matrix data analysis diagram" is not "matrix diagram".
+  if (small.length < 3) return false;
+  return small.every((word) => big.includes(word));
+};
+
+const findTopic = (spec: SubjectSpec, name: string): { topic: Topic; unit: number } | null => {
+  for (const unit of spec.units) {
+    const topic = unit.topics.find((candidate) => candidate.name === name);
+    if (topic) return { topic, unit: unit.unit };
+  }
+  return null;
+};
+
+/** The three real papers and what each one held. */
+const renderPyqPapers = (): string => `
+  <table class="grid">
+    <thead><tr><th>Paper</th><th>Exam</th><th>Paper code</th><th>Semester</th><th class="c">Part A</th><th class="c">Part B</th><th class="c">Part C</th></tr></thead>
+    <tbody>
+      ${PYQ_PAPERS.map((paper) => {
+        const longs = PYQ_LONG.filter((question) => question.paper === paper.id);
+        return `<tr>
+          <td><b>${esc(paper.id)}</b></td>
+          <td>${esc(paper.label)}</td>
+          <td>${esc(paper.code)}</td>
+          <td>${esc(paper.semester)}</td>
+          <td class="c">${PYQ_MCQS.filter((question) => question.paper === paper.id).length} × 1</td>
+          <td class="c">${longs.filter((question) => question.part === 'B').length} × 8</td>
+          <td class="c">${longs.filter((question) => question.part === 'C').length} × 15</td>
+        </tr>`;
+      }).join('')}
+    </tbody>
+  </table>`;
+
+/** Every real Part A question, grouped by paper. */
+const renderPyqMcqs = (): string =>
+  PYQ_PAPERS.map((paper) => {
+    const items = PYQ_MCQS.filter((question) => question.paper === paper.id);
+    return `<h3>${esc(paper.id)} — ${esc(paper.label)}</h3>
+      ${items
+        .map(
+          (question) => `<div class="q">
+            <p class="q-head"><b>${esc(paper.id)} Q${question.number}.</b> ${esc(question.question)}</p>
+            <ol class="opts">${question.options.map((option, i) => `<li>${LETTER(i)}. ${esc(option)}</li>`).join('')}</ol>
+            <p class="muted">Your answer:</p>
+          </div>`,
+        )
+        .join('')}`;
+  }).join('');
+
+/** The papers' own answer key, with the wrong ones marked. */
+const renderPyqKey = (): string =>
+  PYQ_PAPERS.map((paper) => {
+    const items = PYQ_MCQS.filter((question) => question.paper === paper.id);
+    return `<h3>${esc(paper.id)} — ${esc(paper.label)}</h3>
+      ${items
+        .map((question) => {
+          const letter = LETTER(question.official);
+          const flag = question.keyError
+            ? '<span class="mark" style="background:#fee2e2;color:#7f1d1d">key is wrong</span>'
+            : '';
+          const note = question.note ? `<p class="why">${esc(question.note)}</p>` : '';
+          return `<div class="q">
+            <p class="q-head"><b>${esc(paper.id)} Q${question.number}.</b> <span style="color:#14532d">${letter}. ${esc(question.options[question.official])}</span> ${flag} <span class="muted">(${esc(question.topic)})</span></p>
+            ${note}
+          </div>`;
+        })
+        .join('')}`;
+  }).join('');
+
+/** The real long questions, with the lines a full-mark answer needs. */
+const renderPyqLong = (): string =>
+  PYQ_PAPERS.map((paper) => {
+    const items = PYQ_LONG.filter((question) => question.paper === paper.id);
+    return `<h3>${esc(paper.id)} — ${esc(paper.label)}</h3>
+      ${items
+        .map(
+          (question) => `<div class="q long">
+            <p class="q-head"><b>Part ${question.part} — ${esc(paper.id)} Q${question.number} (${question.marks} marks).</b> ${esc(question.question)}</p>
+            <p class="muted"><b>Topic:</b> ${esc(question.topic)}</p>
+            <h4>What to write</h4>
+            <ol class="ma">${question.answer.map((line) => `<li>${esc(line)}</li>`).join('')}</ol>
+          </div>`,
+        )
+        .join('')}`;
+  }).join('');
+
+/** Topic by topic: how often the real papers ask for it, and whether the book has it. */
+const renderPyqCoverage = (spec: SubjectSpec): string => {
+  const rows = spec.units
+    .flatMap((unit) => unit.topics.map((topic) => ({ topic, unit: unit.unit })))
+    .map(({ topic, unit }) => {
+      const mcqs = PYQ_MCQS.filter((question) => topicMatches(question.topic, topic.name));
+      const longs = PYQ_LONG.filter((question) => topicMatches(question.topic, topic.name));
+      const where = [
+        ...mcqs.map((question) => `${question.paper} Q${question.number}`),
+        ...longs.map((question) => `${question.paper} Q${question.number}`),
+      ];
+      const status =
+        topic.priority === 'must'
+          ? '<span class="core">in the book</span>'
+          : '<span class="mark" style="background:#fef3c7;color:#78350f">added in the annex</span>';
+      return `<tr>
+        <td class="c">${unit}</td>
+        <td>${esc(topic.name)}</td>
+        <td class="c">${mcqs.length}</td>
+        <td class="c">${longs.length}</td>
+        <td class="why">${where.length ? esc(where.join(', ')) : '<span class="muted">not asked yet</span>'}</td>
+        <td class="c">${status}</td>
+      </tr>`;
+    })
+    .filter((row) => !row.includes('not asked yet'))
+    .join('');
+  return `<table class="grid">
+    <thead><tr><th class="c">Unit</th><th>Topic</th><th class="c">Part A</th><th class="c">Long</th><th>Asked in</th><th class="c">Where</th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table>`;
+};
+
+/** The topics the papers asked for that the main book treats as optional. */
+const renderPyqGapTopics = (spec: SubjectSpec): string =>
+  PYQ_GAP_TOPICS.map((gap) => {
+    const found = findTopic(spec, gap.topic);
+    if (!found) {
+      return `<div class="mistake"><b>${esc(gap.topic)}</b><br />Asked in ${esc(gap.proved)}. No teaching block in this book yet — read the question in the past papers section and use the notes on that topic.</div>`;
+    }
+    return renderTopic(found.topic, found.unit, spec.accent, false).replace(
+      '<div class="notes">',
+      `<p class="why"><b>Asked in the real papers:</b> ${esc(gap.proved)}</p><div class="notes">`,
+    );
+  }).join('');
+
 /** Formulas and relations, every one taken from the worked examples in this book. */
 const FORMULAS: Array<{ name: string; formula: string; note: string }> = [
   { name: 'Series system', formula: 'R = R1 x R2 x ... x Rn', note: 'All components must work. The product is always worse than the best single component.' },
@@ -618,15 +771,19 @@ export function renderOneDayHtml(spec: SubjectSpec): string {
     )
     .join('');
 
+  const gapNames = new Set(PYQ_GAP_TOPICS.map((gap) => gap.topic));
+
   const skipRows = skipped
     .map(
       (topic) => `<tr>
-        <td class="c">${topic.priority === 'skip' ? 'Skip' : 'If it appears'}</td>
+        <td class="c">${gapNames.has(topic.name) ? 'In the annex' : topic.priority === 'skip' ? 'Skip' : 'If it appears'}</td>
         <td>${esc(topic.name)}</td>
         <td class="why">${
-          topic.priority === 'skip'
-            ? 'Do not spend a minute on this. Read the name, move on.'
-            : 'One line only: define the term in the syllabus wording, name one use, stop. That is enough to pick up the mark.'
+          gapNames.has(topic.name)
+            ? 'A real paper asked for this, so it is taught in full in the annex at the end of this book.'
+            : topic.priority === 'skip'
+              ? 'Do not spend a minute on this. Read the name, move on.'
+              : 'One line only: define the term in the syllabus wording, name one use, stop. That is enough to pick up the mark.'
         }</td>
       </tr>`,
     )
@@ -753,13 +910,15 @@ export function renderOneDayHtml(spec: SubjectSpec): string {
   <div class="kpi">
     <div><b>${coreTopics.length}</b><span>Core-mark topics</span></div>
     <div><b>${allMcqs.length}</b><span>MCQs</span></div>
+    <div><b>${PYQ_MCQS.length}</b><span>Real exam MCQs</span></div>
+    <div><b>${PYQ_LONG.length}</b><span>Real long questions</span></div>
     <div><b>${allPartB.length + allPartC.length}</b><span>Model answers</span></div>
     <div><b>${Math.round(trackMinutes('A') / 60)} h</b><span>Core track</span></div>
     <div><b>${Math.round(trackMinutes('B') / 60)} h</b><span>Full track</span></div>
   </div>
   <div class="disclaimer"><b>Student-made analysis. Not an official SRMIST document.</b><br />
   ${esc(spec.pyqNote)}</div>
-  <p class="footer-note">This book drops every topic the analysis marks as "learn if time" or "skim only". What is left is the ${topics.length} must topics, the ${allMcqs.length} one-mark questions and the ${allPartB.length + allPartC.length} long model answers, arranged for a single day of reading.</p>
+  <p class="footer-note">This book drops every topic the analysis marks as "learn if time" or "skim only". What is left is the ${topics.length} must topics, the ${allMcqs.length} one-mark questions and the ${allPartB.length + allPartC.length} long model answers, arranged for a single day of reading. The annex at the end holds the three real papers: ${PYQ_MCQS.length} Part A questions and ${PYQ_LONG.length} long questions, word for word, with the answer each paper prints.</p>
 </section>
 
 <section class="page">
@@ -777,6 +936,8 @@ export function renderOneDayHtml(spec: SubjectSpec): string {
     <li><b>Read the exam line.</b> It tells you which part of the topic the paper will touch.</li>
   </ol>
   <p class="muted">The minutes in the plan are first-time learning times. On a revision day, read at roughly twice that pace if the topic is familiar, and at the stated pace if it is not.</p>
+  <h3>When you also have the annex</h3>
+  <p class="muted">The annex at the end of the book holds the three real papers: ${PYQ_MCQS.length} Part A questions and ${PYQ_LONG.length} long questions, word for word, with the answer each paper prints, and the topics the papers asked for that this book had treated as optional. Spend it like this: the real Part A questions closed book first, then the answer key, then the long questions. Do the main book before the annex — the annex is worth more once you know the topics.</p>
 </section>
 
 <section class="page">
@@ -1032,6 +1193,52 @@ ${renderSelfTest(spec, core)}
       </ul>
     </div>
   </div>
+</section>
+
+<section class="page">
+  <h2>Past papers — the last three exams, word for word</h2>
+  <p class="muted">This course has run as an open elective since November 2024. Three marked papers exist: November 2024, May 2025 and July 2025. Everything in this annex comes from those scans, transcribed as printed, with the answer the paper itself highlights.</p>
+  ${renderPyqPapers()}
+  <h3>What the three papers agree on</h3>
+  <ul>
+    <li>The pattern never moves: Part A is ${bp.partA.count} one-mark questions and all of them must be answered, Part B is ${bp.partB.count} questions of ${bp.partB.marksEach} marks and all of them must be answered, Part C is ${bp.partC.count} questions of ${bp.partC.marksEach} marks and you answer any one.</li>
+    <li>Deming's 14 points and "any five QC tools with neat diagrams" are the two Part C questions that keep coming back. Two of the three papers ask for exactly those.</li>
+    <li>The new seven management tools are examinable: affinity, matrix, relations and tree diagrams all appear, and the matrix data analysis diagram is asked by name.</li>
+    <li>Maslow and Herzberg are examinable in both the one-mark and the eight-mark part. So are the dimensions of quality and customer feedback techniques.</li>
+    <li>Reliability carries the marks: accelerated life testing, hazard models, series and parallel systems, MTTR, MTBF and the mean failure rate are all asked.</li>
+  </ul>
+  <h3>Four answer keys in the papers are wrong</h3>
+  <p class="muted">The highlighted answer in these four questions is not the standard answer. They are marked in the key below, with the answer to write in the exam. QP3 Q19 and QP2 Q19 also contradict each other inside the same course.</p>
+</section>
+
+<section class="page">
+  <h2>Real Part A — ${PYQ_MCQS.length} questions from three papers</h2>
+  <p class="muted">These are the actual questions, in the actual order, with the papers' own option order. Answer them closed book before you read the key. Every one of these is worth exactly one mark, and Part A is ${bp.partA.count * bp.partA.marksEach} marks you can take with no writing.</p>
+  ${renderPyqMcqs()}
+</section>
+
+<section class="page">
+  <h2>Real Part A answer key — as the papers print it</h2>
+  <p class="muted">The green answer is the one the paper highlights. Where that highlighted answer is wrong, the note says what to write instead. Read the note even for the ones you got right — the wrong option is there because students actually pick it.</p>
+  ${renderPyqKey()}
+</section>
+
+<section class="page">
+  <h2>Real Part B and Part C — the exact questions and what to write</h2>
+  <p class="muted">All ${PYQ_LONG.length} long questions from the three papers, in the wording the papers used. The lines under each one are what a full-mark answer needs: write them in that order. Part C answers get ${bp.partC.marksEach} marks each, so write the definition first, then the mechanism, then the diagram, then the instance, then the closing line.</p>
+  ${renderPyqLong()}
+</section>
+
+<section class="page">
+  <h2>Topic by topic — what the real papers asked, and where this book has it</h2>
+  <p class="muted">Only topics that a real paper has asked for are listed. A tick in the last column means the topic is in the main body of the book; an amber mark means it was optional and is now taught in the annex at the end of this book.</p>
+  ${renderPyqCoverage(spec)}
+</section>
+
+<section class="page">
+  <h2>The topics the papers asked for that this book had treated as optional</h2>
+  <p class="muted">${PYQ_GAP_TOPICS.length} topics that a real paper has asked for, taught here in full. Each one names the questions that proved it. Learn these after the main book, not before: the main book still carries the marks.</p>
+  ${renderPyqGapTopics(spec)}
 </section>
 
 <section class="page">
