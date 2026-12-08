@@ -3,6 +3,17 @@ import { PdfDownload } from './PdfDownload';
 import { TopicNotes } from './TopicNotes';
 import { card, sectionTitle, mono, muted, body, accentScope } from './styles';
 
+const buttonBase: React.CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: '6px',
+  padding: '10px 18px',
+  borderRadius: '9999px',
+  fontSize: '14px',
+  fontWeight: 500,
+  textDecoration: 'none',
+};
+
 function PaperHead({ children }: { children: React.ReactNode }) {
   return (
     <div style={{ ...mono, color: muted, textTransform: 'uppercase', marginBottom: '10px' }}>
@@ -131,6 +142,31 @@ export function SubjectMasterSheet({ spec, onBack }: { spec: SubjectSpec; onBack
       <div id="master-pdf">
         <PdfDownload pdf={spec.pdf} code={spec.code} shortTitle={spec.shortTitle} />
       </div>
+
+      {spec.oneDayPdf && (
+        <div id="one-day-pdf" style={{ ...card, marginTop: '16px' }}>
+          <h3 style={sectionTitle}>One-day book</h3>
+          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
+            <a
+              data-testid="one-day-pdf-link"
+              href={spec.oneDayPdf.siteUrl}
+              target="_blank"
+              rel="noreferrer"
+              style={{
+                ...buttonBase,
+                background: 'var(--accent-ink)',
+                color: 'var(--btn-primary-text)',
+              }}
+            >
+              Download the one-day book
+            </a>
+            <span style={{ ...mono, color: muted }}>{spec.oneDayPdf.pages} pages</span>
+          </div>
+          <div style={{ ...mono, color: muted, marginTop: '10px' }}>
+            {spec.oneDayPdf.note ?? `${spec.shortTitle} · ${spec.code}`}
+          </div>
+        </div>
+      )}
 
       <div style={{ textAlign: 'center' }}>
         <a

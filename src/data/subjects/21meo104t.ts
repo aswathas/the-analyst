@@ -2991,4 +2991,10 @@ pdf: {
     driveUrl: 'https://drive.google.com/file/d/11AmSxX1sREyJSPuR81hA1d6Bdcp0Pg1Q/view',
     pages: 44,
   },
+  oneDayPdf: {
+    siteUrl:
+      'https://sem6-prep-for-me.vercel.app/master-pdfs/21MEO104T-TQM-Reliability-One-Day-Book.pdf',
+    pages: 117,
+    note: 'Must topics only, sized to one day. Same material as the master PDF, cut to what carries the marks.',
+  },
 };

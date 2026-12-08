@@ -103,6 +103,15 @@ export interface PdfLinks {
   pages: number;
 }
 
+/** A shorter book built for one day of study: must topics only, sized to fit a single sitting. */
+export interface OneDayPdfLinks {
+  /** Canonical: the site's own URL for the PDF, served from public/master-pdfs/. */
+  siteUrl: string;
+  pages: number;
+  /** One line saying what the book is and who it is for. */
+  note?: string;
+}
+
 export interface SubjectSpec {
   code: string;
   title: string;
@@ -127,4 +136,6 @@ export interface SubjectSpec {
   ct: { mcqs: MCQ[]; partB: LongQuestion[]; partC: LongQuestion[] };
   resources: Resource[];
   pdf?: PdfLinks;
+  /** Optional one-day book: must topics only, sized to a single day of reading. */
+  oneDayPdf?: OneDayPdfLinks;
 }
